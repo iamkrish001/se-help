@@ -1,43 +1,82 @@
 package de.haw.hamburg.sel.ex_ecommerce;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.util.HashMap;
+import java.util.Map;
+
 /**
- * Strategy pattern - CONTEXT.
- * Order does not know how a payment works. It only holds a PaymentStrategy
- * and delegates to it. Which strategy (PayPal or credit card) is used is
- * decided at runtime in Demo and set with setPaymentStrategy().
+ * World first console e-commerce application.
+ *
+ * How the Strategy pattern is applied here:
+ *  - Context:             Order - holds a PaymentStrategy and delegates
+ *                         collectPaymentDetails() and pay() to it.
+ *  - Strategy interface:  PaymentStrategy - common interface of all payment methods.
+ *  - Concrete strategies: PayByPayPal and PayByCreditCard.
+ * Demo picks the concrete strategy at runtime from the user's choice and
+ * passes it to the order with setPaymentStrategy(). A new payment method
+ * means one new class implementing PaymentStrategy plus one menu entry here;
+ * Order does not change.
  */
-public class Order {
-    private int totalCost = 0;
-    private boolean isOrderClosed = false;
-    private PaymentStrategy paymentStrategy;
+public class Demo {
 
-    public void setPaymentStrategy(PaymentStrategy paymentStrategy) {
-        this.paymentStrategy = paymentStrategy;
+    private static Map<Integer, Integer> priceOnProducts = new HashMap<>();
+    private static BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
+    private static Order order = new Order();
+
+    static {
+        priceOnProducts.put(1, 2200);
+        priceOnProducts.put(2, 1850);
+        priceOnProducts.put(3, 1100);
+        priceOnProducts.put(4, 890);
     }
 
-    /** Lets the chosen strategy collect its payment data. */
-    public void processOrder() {
-        paymentStrategy.collectPaymentDetails();
-    }
+    public static void main(String[] args) throws IOException {
+        while (!order.isClosed()) {
+            int cost;
 
-    /** Pays with the chosen strategy. */
-    public boolean pay() {
-        return paymentStrategy.pay(totalCost);
-    }
+            String continueChoice;
+            do {
+                System.out.print("Please, select a product:" + "\n" +
+                        "1 - Mother board" + "\n" +
+                        "2 - CPU" + "\n" +
+                        "3 - HDD" + "\n" +
+                        "4 - Memory" + "\n");
+                int choice = Integer.parseInt(reader.readLine());
+                cost = priceOnProducts.get(choice);
+                System.out.print("Count: ");
+                int count = Integer.parseInt(reader.readLine());
+                order.setTotalCost(cost * count);
+                System.out.print("Do you wish to continue selecting products? Y/N: ");
+                continueChoice = reader.readLine();
+            } while (continueChoice.equalsIgnoreCase("Y"));
 
-    public void setTotalCost(int cost) {
-        this.totalCost += cost;
-    }
+            // Choose the payment strategy at runtime
+            System.out.print("Please, select a payment method:" + "\n" +
+                    "1 - PayPal" + "\n" +
+                    "2 - Credit Card" + "\n");
+            String paymentMethod = reader.readLine();
+            if (paymentMethod.equals("1")) {
+                order.setPaymentStrategy(new PayByPayPal(reader));
+            } else {
+                order.setPaymentStrategy(new PayByCreditCard(reader));
+            }
 
-    public int getTotalCost() {
-        return totalCost;
-    }
+            // Order lets the chosen strategy gather the payment data
+            order.processOrder();
 
-    public boolean isClosed() {
-        return isOrderClosed;
-    }
-
-    public void setClosed() {
-        isOrderClosed = true;
+            System.out.print("Pay " + order.getTotalCost() + " units or Continue shopping? P/C: ");
+            String proceed = reader.readLine();
+            if (proceed.equalsIgnoreCase("P")) {
+                if (order.pay()) {
+                    System.out.println("Payment has been successful.");
+                } else {
+                    System.out.println("FAIL! Please, check your data.");
+                }
+                order.setClosed();
+            }
+        }
+        System.out.print("Thank you. Goodbye!");
     }
 }
