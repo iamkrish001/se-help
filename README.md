@@ -2,57 +2,41 @@ package de.haw.hamburg.sel.ex_ecommerce;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
- * Strategy pattern - CONCRETE STRATEGY 1: payment with PayPal.
- * Contains the PayPal logic that used to be inside Order.
+ * Strategy pattern - CONCRETE STRATEGY 2: payment with a credit card.
+ * Uses the existing CreditCard class. Card validation is simplified.
  */
-public class PayByPayPal implements PaymentStrategy {
+public class PayByCreditCard implements PaymentStrategy {
 
-    private static final Map<String, String> PAYPAL_DATA_BASE = new HashMap<>();
     private final BufferedReader reader;
-    private boolean signedIn;
+    private CreditCard card;
 
-    static {
-        PAYPAL_DATA_BASE.put("Passw0rd", "studi@haw.de");
-        PAYPAL_DATA_BASE.put("qwertz", "prof@haw.de");
-    }
-
-    public PayByPayPal(BufferedReader reader) {
+    public PayByCreditCard(BufferedReader reader) {
         this.reader = reader;
     }
 
     @Override
     public void collectPaymentDetails() {
         try {
-            while (!signedIn) {
-                System.out.print("Enter the user's email for PayPal: ");
-                String email = reader.readLine();
-                System.out.print("Enter the password: ");
-                String password = reader.readLine();
-                if (verify(email, password)) {
-                    System.out.println("Data verification has been successful.");
-                } else {
-                    System.out.println("Wrong email or password!");
-                }
-            }
+            System.out.print("Enter the card number: ");
+            String number = reader.readLine();
+            System.out.print("Enter the card expiration date 'mm/yy': ");
+            String date = reader.readLine();
+            System.out.print("Enter the CVV code: ");
+            String cvv = reader.readLine();
+            card = new CreditCard(number, date, cvv);
+            // simplified validation: no real check of the card data
         } catch (IOException ex) {
             ex.printStackTrace();
         }
     }
 
-    private boolean verify(String email, String password) {
-        signedIn = email.equals(PAYPAL_DATA_BASE.get(password));
-        return signedIn;
-    }
-
     @Override
     public boolean pay(int paymentAmount) {
-        if (signedIn) {
-            System.out.println("Paying " + paymentAmount + " using PayPal.");
+        if (card != null && card.getAmount() >= paymentAmount) {
+            System.out.println("Paying " + paymentAmount + " using Credit Card.");
+            card.setAmount(card.getAmount() - paymentAmount);
             return true;
         }
         return false;
