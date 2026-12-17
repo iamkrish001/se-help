@@ -1,85 +1,172 @@
-package de.haw.hamburg.sel.ex_ecommerce;
+package de.haw.hamburg.sel.ex_observer;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * World first console e-commerce application.
- *
- * How the Strategy pattern is applied here:
- *  - Context:             Order - holds a PaymentStrategy and delegates
- *                         collectPaymentDetails() and pay() to it.
- *  - Strategy interface:  PaymentStrategy - common interface of all payment methods.
- *  - Concrete strategies: PayByPayPal, PayByCreditCard and PayByVoucher.
- * Demo picks the concrete strategy at runtime from the user's choice and
- * passes it to the order with setPaymentStrategy(). A new payment method
- * means one new class implementing PaymentStrategy plus one menu entry here;
- * Order does not change.
+ * Observer pattern - SUBJECT.
+ * Implements Booking «Subject» from our class diagram (ADR-001).
+ * Keeps a list of observers and notifies them after every state change.
+ * Only the part of Booking that the pattern touches is implemented here.
  */
-public class Demo {
+public class Booking {
+    private final String guestName;
+    private final String guestEmail;
+    private final String ownerEmail;
+    private final int roomNumber;
+    private String status = "PENDING";
+    private final List<BookingObserver> observers = new ArrayList<>();
 
-    private static Map<Integer, Integer> priceOnProducts = new HashMap<>();
-    private static BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
-    private static Order order = new Order();
-
-    static {
-        priceOnProducts.put(1, 2200);
-        priceOnProducts.put(2, 1850);
-        priceOnProducts.put(3, 1100);
-        priceOnProducts.put(4, 890);
+    public Booking(String guestName, String guestEmail, String ownerEmail, int roomNumber) {
+        this.guestName = guestName;
+        this.guestEmail = guestEmail;
+        this.ownerEmail = ownerEmail;
+        this.roomNumber = roomNumber;
     }
 
-    public static void main(String[] args) throws IOException {
-        while (!order.isClosed()) {
-            int cost;
+    public void attach(BookingObserver o) { observers.add(o); }
 
-            String continueChoice;
-            do {
-                System.out.print("Please, select a product:" + "\n" +
-                        "1 - Mother board" + "\n" +
-                        "2 - CPU" + "\n" +
-                        "3 - HDD" + "\n" +
-                        "4 - Memory" + "\n");
-                int choice = Integer.parseInt(reader.readLine());
-                cost = priceOnProducts.get(choice);
-                System.out.print("Count: ");
-                int count = Integer.parseInt(reader.readLine());
-                order.setTotalCost(cost * count);
-                System.out.print("Do you wish to continue selecting products? Y/N: ");
-                continueChoice = reader.readLine();
-            } while (continueChoice.equalsIgnoreCase("Y"));
+    public void detach(BookingObserver o) { observers.remove(o); }
 
-            // Choose the payment strategy at runtime
-            System.out.print("Please, select a payment method:" + "\n" +
-                    "1 - PayPal" + "\n" +
-                    "2 - Credit Card" + "\n" +
-                    "3 - Voucher" + "\n");
-            String paymentMethod = reader.readLine();
-            if (paymentMethod.equals("1")) {
-                order.setPaymentStrategy(new PayByPayPal(reader));
-            } else if (paymentMethod.equals("3")) {
-                order.setPaymentStrategy(new PayByVoucher(reader));
-            } else {
-                order.setPaymentStrategy(new PayByCreditCard(reader));
-            }
-
-            // Order lets the chosen strategy gather the payment data
-            order.processOrder();
-
-            System.out.print("Pay " + order.getTotalCost() + " units or Continue shopping? P/C: ");
-            String proceed = reader.readLine();
-            if (proceed.equalsIgnoreCase("P")) {
-                if (order.pay()) {
-                    System.out.println("Payment has been successful.");
-                } else {
-                    System.out.println("FAIL! Please, check your data.");
-                }
-                order.setClosed();
-            }
+    /** Tells every attached observer what happened. */
+    private void notifyObservers(String event) {
+        for (BookingObserver o : observers) {
+            o.update(this, event);
         }
-        System.out.print("Thank you. Goodbye!");
+    }
+
+    // State changes - each one notifies the observers (UC-01, UC-02, UC-03)
+    public void confirm() {                 // UC-01 step 6-7
+        status = "CONFIRMED";
+        notifyObservers("CONFIRMED");
+    }
+
+    public void change() {                  // UC-03 step 6-7
+        notifyObservers("CHANGED");
+    }
+
+    public void cancelByGuest() {           // UC-02 step 4-7
+        status = "CANCELLED";
+        notifyObservers("CANCELLED_BY_GUEST");
+    }
+
+    public void cancelByOwner() {           // UC-02 flow C
+        status = "CANCELLED";
+        notifyObservers("CANCELLED_BY_OWNER");
+    }
+
+    public String getGuestName()  { return guestName; }
+    public String getGuestEmail() { return guestEmail; }
+    public String getOwnerEmail() { return ownerEmail; }
+    public int getRoomNumber()    { return roomNumber; }
+    public String getStatus()     { return status; }
+}
+
+
+
+
+
+
+
+
+
+
+package de.haw.hamburg.sel.ex_observer;
+
+/**
+ * Observer pattern - CONCRETE OBSERVER 1.
+ * Implements GuestNotifier «ConcreteObserver» from our class diagram (ADR-001).
+ * Informs the guest about every change of their booking.
+ */
+public class GuestNotifier implements BookingObserver {
+    @Override
+    public void update(Booking booking, String event) {
+        String text;
+        switch (event) {
+            case "CONFIRMED":          text = "Your booking for room " + booking.getRoomNumber() + " is confirmed. Receipt attached."; break;
+            case "CHANGED":            text = "Your booking has been changed."; break;
+            case "CANCELLED_BY_GUEST": text = "Your cancellation is confirmed."; break;
+            case "CANCELLED_BY_OWNER": text = "The hotel has cancelled your booking. You get a full refund."; break;
+            default: return;
+        }
+        System.out.println("[Email to guest " + booking.getGuestEmail() + "] " + text);
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+package de.haw.hamburg.sel.ex_observer;
+
+/**
+ * Observer pattern - CONCRETE OBSERVER 2.
+ * Implements OwnerNotifier «ConcreteObserver» from our class diagram (ADR-001).
+ * Informs the owner only when a guest cancels (UC-02 step 6); ignores other events.
+ */
+public class OwnerNotifier implements BookingObserver {
+    @Override
+    public void update(Booking booking, String event) {
+        if (event.equals("CANCELLED_BY_GUEST")) {
+            System.out.println("[Email to owner " + booking.getOwnerEmail() + "] Guest "
+                    + booking.getGuestName() + " cancelled the booking for room " + booking.getRoomNumber() + ".");
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+package de.haw.hamburg.sel.ex_observer;
+
+/**
+ * Demo of the Observer pattern on our hotel booking design (ADR-001).
+ * Subject: Booking. Observer: BookingObserver.
+ * Concrete observers: GuestNotifier, OwnerNotifier.
+ * Adding a new channel (e.g. SMS) = one new class implementing BookingObserver,
+ * no change to Booking.
+ */
+public class Main {
+    public static void main(String[] args) {
+        Booking booking = new Booking("Anna Schmidt", "anna@example.com", "owner@hotel-kiel.de", 12);
+        booking.attach(new GuestNotifier());
+        booking.attach(new OwnerNotifier());
+
+        System.out.println("--- Guest pays, booking is confirmed ---");
+        booking.confirm();
+
+        System.out.println("\n--- Guest changes the dates ---");
+        booking.change();
+
+        System.out.println("\n--- Guest cancels ---");
+        booking.cancelByGuest();
+
+        System.out.println("\n--- Second booking, cancelled by the owner ---");
+        Booking second = new Booking("Ben Weber", "ben@example.com", "owner@hotel-kiel.de", 7);
+        second.attach(new GuestNotifier());
+        second.attach(new OwnerNotifier());
+        second.cancelByOwner();
+    }
+}
+
+
+
+
