@@ -1,44 +1,43 @@
 package de.haw.hamburg.sel.ex_ecommerce;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-
 /**
- * Strategy pattern - CONCRETE STRATEGY 2: payment with a credit card.
- * Uses the existing CreditCard class. Card validation is simplified.
+ * Strategy pattern - CONTEXT.
+ * Order does not know how a payment works. It only holds a PaymentStrategy
+ * and delegates to it. Which strategy (PayPal or credit card) is used is
+ * decided at runtime in Demo and set with setPaymentStrategy().
  */
-public class PayByCreditCard implements PaymentStrategy {
+public class Order {
+    private int totalCost = 0;
+    private boolean isOrderClosed = false;
+    private PaymentStrategy paymentStrategy;
 
-    private final BufferedReader reader;
-    private CreditCard card;
-
-    public PayByCreditCard(BufferedReader reader) {
-        this.reader = reader;
+    public void setPaymentStrategy(PaymentStrategy paymentStrategy) {
+        this.paymentStrategy = paymentStrategy;
     }
 
-    @Override
-    public void collectPaymentDetails() {
-        try {
-            System.out.print("Enter the card number: ");
-            String number = reader.readLine();
-            System.out.print("Enter the card expiration date 'mm/yy': ");
-            String date = reader.readLine();
-            System.out.print("Enter the CVV code: ");
-            String cvv = reader.readLine();
-            card = new CreditCard(number, date, cvv);
-            // simplified validation: no real check of the card data
-        } catch (IOException ex) {
-            ex.printStackTrace();
-        }
+    /** Lets the chosen strategy collect its payment data. */
+    public void processOrder() {
+        paymentStrategy.collectPaymentDetails();
     }
 
-    @Override
-    public boolean pay(int paymentAmount) {
-        if (card != null && card.getAmount() >= paymentAmount) {
-            System.out.println("Paying " + paymentAmount + " using Credit Card.");
-            card.setAmount(card.getAmount() - paymentAmount);
-            return true;
-        }
-        return false;
+    /** Pays with the chosen strategy. */
+    public boolean pay() {
+        return paymentStrategy.pay(totalCost);
+    }
+
+    public void setTotalCost(int cost) {
+        this.totalCost += cost;
+    }
+
+    public int getTotalCost() {
+        return totalCost;
+    }
+
+    public boolean isClosed() {
+        return isOrderClosed;
+    }
+
+    public void setClosed() {
+        isOrderClosed = true;
     }
 }
